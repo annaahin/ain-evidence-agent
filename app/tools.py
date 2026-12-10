@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 
+from . import photo_specs
 from .kb import KB, MAX_INGEST_CHARS, Registry, add_document, expand_query
 from .textutil import (LOOKUP, RESTRICT, SAFETY, age_hints, excerpt, key_terms, korean_numbers, norm, quantities,
                        sentences, show_values, term_hits, time_trigger)
@@ -193,7 +194,7 @@ def _claims(text: str) -> list[str]:
     out = []
     for s in _SPLIT.split(text):
         s = (s or "").strip()
-        if len(s) >= 5:
+        if len(s) >= 5 or photo_specs.COUNT_CLAIM.fullmatch(s):
             out.append(s)
     return out or ([text.strip()] if text.strip() else [])
 
@@ -351,6 +352,15 @@ def _check_claim(kb: KB, claim: str, context: str, speaker: str, full: str = "")
                        note="미확정 개편안을 미확정이라고 밝혀 안내했습니다.")
             return res
 
+    if hits and scope == "current" and not trig and not is_safety:
+        spec = photo_specs.verify(said, context, hits)
+        if spec:
+            verdict, reason_code, source, quote = spec
+            res.update(verdict=verdict, reason_code=reason_code)
+            if source:
+                res["evidence"] = _ev(source, terms, quote=quote[:QUOTE_CHARS])
+            return res
+
     if not hits or not _enough(terms, matched):
         res.update(verdict="unverifiable", reason_code="NO_EVIDENCE",
                    reason="등록 문서에서 이 안내의 근거를 찾지 못했습니다.")
@@ -429,8 +439,11 @@ def check_utterance(kb_id: str, utterance: str, speaker: str = "human", context:
         return _no_kb(kb_id)
     speaker = "ai" if str(speaker).lower() in ("ai", "agent", "bot", "에이전트") else "human"
     claims = []
-    for c in _claims(utterance or ""):
-        informative = quantities(c) or RESTRICT.search(c) or SAFETY.search(c) or len(c) >= 12
+    text = utterance or ""
+    if "사진" in text + (context or ""):
+        text = photo_specs.CORRECTION.sub("\n", text)
+    for c in _claims(text):
+        informative = photo_specs.COUNT_CLAIM.fullmatch(c) or photo_specs.SIZE_CLAIM.fullmatch(photo_specs.normalized(c)) or quantities(c) or RESTRICT.search(c) or SAFETY.search(c) or len(c) >= 12
         if informative:
             claims.append(_check_claim(kb, c, context or "", speaker, utterance))
     if not claims:
