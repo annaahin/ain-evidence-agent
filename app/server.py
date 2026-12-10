@@ -15,6 +15,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from . import tools as T
+from .service_review import verify
 
 INSTRUCTIONS = """등록한 문서(지침·메뉴판·안내문)를 근거로, 전화 응대에서 나가는 말이 문서 근거를 통과하게 만드는 도구 모음.
 - 질문에 답할 때: answer_with_evidence → 근거 quote로만 답을 쓴다 → 보낼 답은 check_utterance(speaker='ai')로 검증.
@@ -36,6 +37,14 @@ mcp = FastMCP(
 
 KbId = Annotated[str, Field(description="문서 묶음 ID. 시연용 'welfare'(아동수당 등 복지 지침) 또는 'cafe'(가상 카페), "
                                         "또는 ingest_docs가 돌려준 kb_id")]
+
+
+@mcp.tool()
+def verify_service_claim(service: str, field: str, value: str, quote: str) -> dict:
+    """업무(주민등록증 재발급 또는 모의 동아리 회원증 등 실제 업무명), 항목(count/size),
+    값(수량 정수, 규격 가로x세로 mm), 해당 항목의 실제 담당자 발언으로 검증한다.
+    다른 업무 근거를 대신 쓰지 않는다. 정정 전과 정정 후를 나누어 호출한다."""
+    return verify(service, field, value, quote)
 
 
 @mcp.tool()
