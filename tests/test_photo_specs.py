@@ -19,3 +19,20 @@ class PhotoSpecsTest(unittest.TestCase):
         ]:
             with self.subTest(words=words):
                 self.assertEqual(self.verdicts(words), [expected])
+
+    def test_spoken_requirements(self):
+        for phrase, expected in [
+            ("석 장 챙기세요.", "contradicted"), ("두 매면 돼요.", "contradicted"),
+            ("딱 한 매만 내세요.", "supported"), ("하나만 가져오세요.", "supported"),
+            ("두 컷을 제출해 주세요.", "contradicted"), ("총 세 장을 내셔야 해요.", "contradicted"),
+            ("35밀리미터 곱하기 45밀리미터로 뽑으세요.", "supported"),
+            ("4센티 곱하기 5센티요.", "contradicted"),
+            ("35mm×45mm로요.", "supported"),
+        ]:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(self.verdicts(phrase), [expected])
+
+    def test_empty_claims_are_not_a_pass(self):
+        result = tools.check_utterance("kb-f7f4a6a6", "음...")
+        self.assertEqual((result["overall"], result["reason_code"], result["claims"]),
+                         ("warn", "NO_CLAIMS", []))

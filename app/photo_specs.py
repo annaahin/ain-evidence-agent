@@ -3,9 +3,12 @@ import re
 import unicodedata
 from decimal import Decimal
 
-NUMBERS = {"한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5}
-COUNT = re.compile(r"(?P<count>\d+|한|두|세|네|다섯)\s*장")
-UNIT = r"cm|mm|센티미터|밀리미터"
+NUMBERS = {"한": 1, "세": 3, "석": 3, "하나": 1, "두": 2, "둘": 2, "네": 4, "넉": 4, "다섯": 5}
+COUNTER = r"(?:장|매|컷)"
+NUMBER = "|".join(NUMBERS)
+COUNT = re.compile(rf"(?P<count>\d+|{NUMBER})\s*{COUNTER}")
+SPOKEN_COUNT = rf"(?P<count>\d+|{NUMBER})\s*{COUNTER}|(?P<bare>하나|둘)(?=만)"
+UNIT = r"cm|mm|센티미터|밀리미터|센티|밀리"
 SIZE = re.compile(
     rf"(?:가로\s*)?(?P<w>\d+(?:\.\d+)?)\s*(?P<wu>{UNIT})?\s*"
     rf"(?:[×x*]|곱하기|[, ]+세로)\s*(?:세로\s*)?(?P<h>\d+(?:\.\d+)?)\s*(?P<hu>{UNIT})?"
@@ -13,10 +16,16 @@ SIZE = re.compile(
 # Only interpret explicit affirmative requirements. Questions, ranges, other
 # objects and ambiguous negations fall back to review.
 PREFIX = r"(?:(?:재발급용|제출용|제출|필요한|재발급)\s*)?(?:사진\s*)?(?:(?:수량|크기|규격|사이즈)\s*)?(?:은|는|이|가)?\s*"
-ENDING = r"\s*(?:(?:이요|이죠|이에요|이예요|예요|입니다|이 필요합니다|필요합니다|필요해요|씩 준비해 주세요|준비해 주세요|으로 준비해 주세요|로 준비해 주세요))?[.!]?"
-COUNT_CLAIM = re.compile(PREFIX + COUNT.pattern + ENDING)
+PREFIX = r"(?:(?:아니|아뇨|아니요|아)[, ]+)?(?:딱\s*|총\s*)?" + PREFIX
+ENDING = (
+    r"\s*(?:만|을|를|으로|로|이|가|이면|면)?\s*"
+    r"(?:이요|요|이죠|이에요|이예요|예요|입니다|필요합니다|필요해요|돼요|됩니다|"
+    r"(?:제출|준비|인화)(?:해\s*주세요|하시면\s*돼요|하세요)|"
+    r"(?:뽑|보내|챙기|가져오|내)(?:으세요|세요|아\s*주세요|셔야\s*해요))?[.!]?"
+)
+COUNT_CLAIM = re.compile(PREFIX + "(?:" + SPOKEN_COUNT + ")" + ENDING)
 SIZE_CLAIM = re.compile(PREFIX + SIZE.pattern + ENDING)
-CORRECTION = re.compile(r"[,，]\s*(?:아(?:니요)?[, ]+|정정합니다[., ]+)(?=(?:사진|수량|규격|가로|\d|한\s*장|두\s*장|세\s*장))")
+CORRECTION = re.compile(r"[,，]\s*(?:아(?:니요)?[, ]+|정정합니다[., ]+)(?=사진|수량|규격|가로|딱|총|하나|둘|\d|" + NUMBER + ")")
 
 
 def normalized(text):
@@ -25,12 +34,12 @@ def normalized(text):
 
 def value(match):
     if "count" in match.groupdict():
-        count = match["count"]
+        count = match["count"] or match["bare"]
         return int(count) if count.isdigit() else NUMBERS[count]
     units = match["wu"], match["hu"]
     if not any(units):
         return None
-    return tuple(Decimal(match[key]) * (1 if unit in ("mm", "밀리미터") else 10)
+    return tuple(Decimal(match[key]) * (1 if unit in ("mm", "밀리미터", "밀리") else 10)
                  for key, unit in zip(("w", "h"), (units[0] or units[1], units[1] or units[0])))
 
 

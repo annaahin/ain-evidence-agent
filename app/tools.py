@@ -447,7 +447,7 @@ def check_utterance(kb_id: str, utterance: str, speaker: str = "human", context:
         if informative:
             claims.append(_check_claim(kb, c, context or "", speaker, utterance))
     if not claims:
-        return {"overall": "pass", "claims": [], "note": "확인할 사실(숫자·조건·가능 여부)이 없는 발화입니다.",
+        return {"overall": "warn", "reason_code": "NO_CLAIMS", "claims": [], "note": "확인할 사실(숫자·조건·가능 여부)이 없는 발화입니다.",
                 "trace_id": _trace(kb, "check", utterance, speaker, context)}
     fail = any(c["verdict"] == "contradicted" for c in claims) or any(c["reason_code"] == "UNSAFE_CLAIM" for c in claims)
     # 안전 안내는 사람이 해도 근거 확인이 안 되면 fail
